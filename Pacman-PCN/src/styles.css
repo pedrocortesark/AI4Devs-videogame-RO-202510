@@ -1,27 +1,100 @@
 body {
-    background-color: #000;
-    margin: 0;
+    background-color: #0a0a12 !important;
     display: flex;
     justify-content: center;
     align-items: center;
     height: 100vh;
+    margin: 0;
+    font-family: 'Orbitron', sans-serif;
+    color: #00ffff;
     overflow: hidden;
 }
 
 #game-container {
-    box-shadow: 0 0 20px rgba(0, 0, 255, 0.2);
+    position: relative;
     text-align: center;
+    border: 4px solid #00ffff;
+    box-shadow: 0 0 20px #00ffff, inset 0 0 20px #00ffff;
+    padding: 10px;
+    background-color: #000;
 }
 
 #score-board {
-    color: white;
-    font-family: 'Courier New', Courier, monospace;
     font-size: 24px;
     margin-bottom: 10px;
-    font-weight: bold;
+    text-shadow: 0 0 10px #00ffff;
+    letter-spacing: 2px;
 }
 
 canvas {
-    display: block;
     background-color: #000;
+    display: block;
+    box-shadow: 0 0 10px rgba(0, 255, 255, 0.2);
+}
+
+.overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(10, 10, 18, 0.95);
+    /* Increased opacity for better text visibility */
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 100;
+    /* High z-index */
+    color: white;
+}
+
+.overlay.hidden {
+    display: none;
+}
+
+.overlay h1 {
+    font-size: 48px;
+    color: #ff00ff;
+    text-shadow: 0 0 15px #ff00ff;
+    margin-bottom: 20px;
+    text-transform: uppercase;
+    line-height: 1.2;
+}
+
+.overlay p {
+    font-size: 24px;
+    color: #00ffff;
+    text-shadow: 0 0 10px #00ffff;
+}
+
+.blink {
+    animation: blinker 1s linear infinite;
+}
+
+@keyframes blinker {
+    50% {
+        opacity: 0;
+    }
+}
+
+.glitch {
+    animation: glitch 1s linear infinite;
+}
+
+@keyframes glitch {
+
+    2%,
+    64% {
+        transform: translate(2px, 0) skew(0deg);
+    }
+
+    4%,
+    60% {
+        transform: translate(-2px, 0) skew(0deg);
+    }
+
+    62% {
+        transform: translate(0, 0) skew(5deg);
+    }
 }

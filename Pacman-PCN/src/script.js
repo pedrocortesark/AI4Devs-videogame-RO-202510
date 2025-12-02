@@ -4,6 +4,8 @@ const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const scoreElement = document.getElementById('score');
 const levelElement = document.getElementById('level');
+const startScreen = document.getElementById('start-screen');
+const gameOverScreen = document.getElementById('game-over-screen');
 
 const TILE_SIZE = 32;
 const ROWS = 15;
@@ -17,8 +19,7 @@ canvas.height = ROWS * TILE_SIZE;
 
 let score = 0;
 let level = 1;
-let gameRunning = true;
-let isGameOver = false;
+let gameState = 'START'; // START, PLAYING, GAMEOVER
 let lastTime = 0;
 let ghostsScared = false;
 let scaredTimer = null;
@@ -58,14 +59,31 @@ class Pacman
         this.dy = 0;
         this.nextDx = 0;
         this.nextDy = 0;
+        this.mouthOpen = 0;
+        this.mouthSpeed = 0.2;
+        this.mouthDir = 1;
+        this.rotation = 0;
     }
 
     update(deltaTime)
     {
-        if (!gameRunning || isGameOver) return;
+        if (gameState !== 'PLAYING') return;
 
         const timeFactor = deltaTime / 16.66;
         const moveStep = PACMAN_SPEED * timeFactor;
+
+        // Mouth Animation
+        this.mouthOpen += this.mouthSpeed * this.mouthDir * timeFactor;
+        if (this.mouthOpen > 0.25 * Math.PI || this.mouthOpen < 0)
+        {
+            this.mouthDir *= -1;
+        }
+
+        // Rotation based on direction
+        if (this.dx === 1) this.rotation = 0;
+        if (this.dx === -1) this.rotation = Math.PI;
+        if (this.dy === -1) this.rotation = -Math.PI / 2;
+        if (this.dy === 1) this.rotation = Math.PI / 2;
 
         // Input Buffering & Cornering Assist Logic
         if (this.nextDx !== 0 || this.nextDy !== 0)
@@ -202,8 +220,28 @@ class Pacman
 
     draw()
     {
-        ctx.fillStyle = 'yellow';
-        ctx.fillRect(Math.round(this.x), Math.round(this.y), this.size, this.size);
+        ctx.save();
+        ctx.translate(this.x + this.size / 2, this.y + this.size / 2);
+        ctx.rotate(this.rotation);
+
+        // Cyber Pizza Body
+        ctx.fillStyle = '#ffcc00'; // Radioactive Yellow
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = '#ffcc00';
+
+        ctx.beginPath();
+        // Draw arc from mouthOpen to 2PI - mouthOpen
+        ctx.arc(0, 0, this.size / 2, this.mouthOpen, Math.PI * 2 - this.mouthOpen);
+        ctx.lineTo(0, 0);
+        ctx.fill();
+
+        // Eye (optional detail)
+        // ctx.fillStyle = '#000';
+        // ctx.beginPath();
+        // ctx.arc(0, -this.size/4, 2, 0, Math.PI*2);
+        // ctx.fill();
+
+        ctx.restore();
     }
 }
 
@@ -224,7 +262,6 @@ class Ghost
         this.deadTimer = 0;
 
         // Initial direction logic
-        // If in ghost house (rows 6-7, cols 6-8), try to move UP first
         const row = Math.floor((this.y + this.size / 2) / TILE_SIZE);
         if (row >= 6 && row <= 7)
         {
@@ -238,7 +275,7 @@ class Ghost
 
     update(deltaTime)
     {
-        if (!gameRunning || isGameOver) return;
+        if (gameState !== 'PLAYING') return;
 
         if (this.isDead)
         {
@@ -438,21 +475,54 @@ class Ghost
     {
         if (this.isDead) return;
 
+        let fillColor = this.color;
+        let isScared = false;
+
         if (ghostsScared)
         {
+            isScared = true;
             const remainingTime = scaredEndTime - Date.now();
             if (remainingTime < 3000 && Math.floor(Date.now() / 200) % 2 === 0)
             {
-                ctx.fillStyle = 'white';
+                fillColor = 'rgba(255, 255, 255, 0.8)';
             } else
             {
-                ctx.fillStyle = 'blue';
+                fillColor = 'rgba(0, 0, 255, 0.6)';
             }
-        } else
-        {
-            ctx.fillStyle = this.color;
         }
-        ctx.fillRect(Math.round(this.x), Math.round(this.y), this.size, this.size);
+
+        ctx.save();
+        ctx.translate(this.x + this.size / 2, this.y + this.size / 2);
+
+        ctx.fillStyle = fillColor;
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = fillColor;
+
+        // Drone Body (Semi-circle top, jagged bottom)
+        ctx.beginPath();
+        ctx.arc(0, 0, this.size / 2, Math.PI, 0);
+        ctx.lineTo(this.size / 2, this.size / 2);
+        // Jagged bottom
+        ctx.lineTo(this.size / 4, this.size / 2 - 5);
+        ctx.lineTo(0, this.size / 2);
+        ctx.lineTo(-this.size / 4, this.size / 2 - 5);
+        ctx.lineTo(-this.size / 2, this.size / 2);
+        ctx.closePath();
+        ctx.fill();
+
+        // Eyes
+        ctx.fillStyle = isScared ? '#fff' : '#fff';
+        ctx.shadowBlur = 5;
+        ctx.shadowColor = '#fff';
+
+        // Eye direction offset
+        let eyeOffsetX = this.dx * 4;
+        let eyeOffsetY = this.dy * 4;
+
+        ctx.fillRect(-6 + eyeOffsetX, -4 + eyeOffsetY, 4, 4);
+        ctx.fillRect(2 + eyeOffsetX, -4 + eyeOffsetY, 4, 4);
+
+        ctx.restore();
     }
 }
 
@@ -490,12 +560,11 @@ function checkWinCondition()
 
     if (dotsRemaining === 0)
     {
-        gameRunning = false;
+        // Level Complete
         setTimeout(() =>
         {
-            alert("¡Nivel Completado!");
             nextLevel();
-        }, 100);
+        }, 500);
     }
 }
 
@@ -509,8 +578,7 @@ function nextLevel()
 
     resetPositions();
 
-    gameRunning = true;
-    requestAnimationFrame(gameLoop);
+    // Don't pause, just continue
 }
 
 function resetPositions()
@@ -523,25 +591,25 @@ function resetPositions()
     player.dy = 0;
     player.nextDx = 0;
     player.nextDy = 0;
+    player.rotation = 0;
 
     // Reset Ghosts
     ghosts.forEach((g, index) =>
     {
-        // Re-assign start positions based on index
         if (index === 0)
-        { // Red - Outside Gate
+        {
             g.x = 7 * TILE_SIZE + offset;
             g.y = 5 * TILE_SIZE + offset;
         } else if (index === 1)
-        { // Pink - Inside Left
+        {
             g.x = 6 * TILE_SIZE + offset;
             g.y = 7 * TILE_SIZE + offset;
         } else if (index === 2)
-        { // Cyan - Inside Center
+        {
             g.x = 7 * TILE_SIZE + offset;
             g.y = 7 * TILE_SIZE + offset;
         } else
-        { // Orange - Inside Right
+        {
             g.x = 8 * TILE_SIZE + offset;
             g.y = 7 * TILE_SIZE + offset;
         }
@@ -550,7 +618,6 @@ function resetPositions()
         g.startY = g.y;
         g.isDead = false;
 
-        // Force initial direction UP for all to exit house
         g.dx = 0;
         g.dy = -1;
     });
@@ -579,18 +646,8 @@ function checkLoseCondition()
             } else
             {
                 console.log("Collision detected!");
-                isGameOver = true;
-                gameRunning = false;
-
-                ctx.fillStyle = 'white';
-                ctx.font = '48px serif';
-                ctx.textAlign = 'center';
-                ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2);
-
-                setTimeout(() =>
-                {
-                    alert("GAME OVER");
-                }, 100);
+                gameState = 'GAMEOVER';
+                gameOverScreen.classList.remove('hidden');
                 return;
             }
         }
@@ -598,19 +655,13 @@ function checkLoseCondition()
 }
 
 const offset = (TILE_SIZE - 30) / 2;
-// Pacman Spawn: Bottom Center (Row 13, Col 7)
 const player = new Pacman(7 * TILE_SIZE + offset, 13 * TILE_SIZE + offset);
 
-// Ghosts
-// Red: Outside Gate (7, 5)
-// Pink: Inside (6, 7)
-// Cyan: Inside (7, 7)
-// Orange: Inside (8, 7)
 const ghosts = [
-    new Ghost(7 * TILE_SIZE + offset, 5 * TILE_SIZE + offset, 'red'),
-    new Ghost(6 * TILE_SIZE + offset, 7 * TILE_SIZE + offset, 'pink'),
-    new Ghost(7 * TILE_SIZE + offset, 7 * TILE_SIZE + offset, 'cyan'),
-    new Ghost(8 * TILE_SIZE + offset, 7 * TILE_SIZE + offset, 'orange')
+    new Ghost(7 * TILE_SIZE + offset, 5 * TILE_SIZE + offset, '#ff0000'), // Red
+    new Ghost(6 * TILE_SIZE + offset, 7 * TILE_SIZE + offset, '#ffb8ff'), // Pink
+    new Ghost(7 * TILE_SIZE + offset, 7 * TILE_SIZE + offset, '#00ffff'), // Cyan
+    new Ghost(8 * TILE_SIZE + offset, 7 * TILE_SIZE + offset, '#ffb852')  // Orange
 ];
 
 const keys = {};
@@ -621,6 +672,30 @@ window.addEventListener('keydown', (e) =>
     {
         e.preventDefault();
     }
+
+    if (gameState === 'START')
+    {
+        gameState = 'PLAYING';
+        startScreen.classList.add('hidden');
+        return;
+    }
+
+    if (gameState === 'GAMEOVER')
+    {
+        // Restart
+        gameState = 'START';
+        gameOverScreen.classList.add('hidden');
+        startScreen.classList.remove('hidden');
+        score = 0;
+        level = 1;
+        scoreElement.textContent = 0;
+        levelElement.textContent = 1;
+        ghostSpeed = 2.0;
+        MAP = JSON.parse(JSON.stringify(INITIAL_MAP));
+        resetPositions();
+        return;
+    }
+
     keys[e.key] = true;
     handleInput(e.key);
 });
@@ -632,6 +707,8 @@ window.addEventListener('keyup', (e) =>
 
 function handleInput(key)
 {
+    if (gameState !== 'PLAYING') return;
+
     if (key === 'ArrowUp')
     {
         player.nextDx = 0;
@@ -653,41 +730,56 @@ function handleInput(key)
 
 function drawMap()
 {
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = '#00ffff';
+    ctx.strokeStyle = '#00ffff';
+    ctx.lineWidth = 2;
+
     for (let row = 0; row < ROWS; row++)
     {
         for (let col = 0; col < COLS; col++)
         {
+            const x = col * TILE_SIZE;
+            const y = row * TILE_SIZE;
+
             if (MAP[row][col] === 1)
             {
-                ctx.fillStyle = 'blue';
-                ctx.fillRect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+                // Draw Neon Wall (Circuit style)
+                // Just drawing a rectangle outline for now, but with glow
+                ctx.strokeRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+
+                // Add inner detail
+                ctx.fillStyle = 'rgba(0, 255, 255, 0.1)';
+                ctx.fillRect(x + 8, y + 8, TILE_SIZE - 16, TILE_SIZE - 16);
+
             } else if (MAP[row][col] === 0)
             {
-                ctx.fillStyle = 'salmon';
-                ctx.beginPath();
-                ctx.arc(
-                    col * TILE_SIZE + TILE_SIZE / 2,
-                    row * TILE_SIZE + TILE_SIZE / 2,
-                    3,
-                    0,
-                    Math.PI * 2
-                );
-                ctx.fill();
+                // Data Coin (Dot)
+                ctx.shadowBlur = 5;
+                ctx.shadowColor = '#00ff00';
+                ctx.fillStyle = '#00ff00'; // Lime Green
+                ctx.fillRect(x + TILE_SIZE / 2 - 2, y + TILE_SIZE / 2 - 2, 4, 4);
+
             } else if (MAP[row][col] === 3)
             {
-                ctx.fillStyle = 'salmon';
+                // Power Pellet (Hexagon-ish)
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = '#ff00ff';
+                ctx.fillStyle = '#ff00ff'; // Magenta
                 ctx.beginPath();
-                ctx.arc(
-                    col * TILE_SIZE + TILE_SIZE / 2,
-                    row * TILE_SIZE + TILE_SIZE / 2,
-                    8,
-                    0,
-                    Math.PI * 2
-                );
+                const cx = x + TILE_SIZE / 2;
+                const cy = y + TILE_SIZE / 2;
+                const r = 8;
+                for (let i = 0; i < 6; i++)
+                {
+                    ctx.lineTo(cx + r * Math.cos(i * Math.PI / 3), cy + r * Math.sin(i * Math.PI / 3));
+                }
+                ctx.closePath();
                 ctx.fill();
             }
         }
     }
+    // Reset shadow for other elements if needed, but we want glow everywhere
 }
 
 function gameLoop(timestamp)
@@ -696,35 +788,21 @@ function gameLoop(timestamp)
     const deltaTime = timestamp - lastTime;
     lastTime = timestamp;
 
-    if (gameRunning && !isGameOver)
-    {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-        drawMap();
+    drawMap();
+
+    if (gameState === 'PLAYING')
+    {
         player.update(deltaTime);
-        player.draw();
-
-        ghosts.forEach(ghost =>
-        {
-            ghost.update(deltaTime);
-            ghost.draw();
-        });
-
+        ghosts.forEach(ghost => ghost.update(deltaTime));
         checkLoseCondition();
-
-        requestAnimationFrame(gameLoop);
-    } else if (isGameOver)
-    {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        drawMap();
-        player.draw();
-        ghosts.forEach(ghost => ghost.draw());
-
-        ctx.fillStyle = 'red';
-        ctx.font = 'bold 40px Courier New';
-        ctx.textAlign = 'center';
-        ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2);
     }
+
+    player.draw();
+    ghosts.forEach(ghost => ghost.draw());
+
+    requestAnimationFrame(gameLoop);
 }
 
 console.log("Starting game loop");
