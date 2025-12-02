@@ -1,0 +1,27 @@
+body {
+    background-color: #000;
+    margin: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    overflow: hidden;
+}
+
+#game-container {
+    box-shadow: 0 0 20px rgba(0, 0, 255, 0.2);
+    text-align: center;
+}
+
+#score-board {
+    color: white;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 24px;
+    margin-bottom: 10px;
+    font-weight: bold;
+}
+
+canvas {
+    display: block;
+    background-color: #000;
+}
